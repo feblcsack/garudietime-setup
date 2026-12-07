@@ -49,21 +49,20 @@ esac
 
 ASSET_NAME="garudietime_setup-${OS_NAME}-${ARCH_NAME}.tar.gz"
 
-# Get latest release download URL
-DOWNLOAD_URL=$(curl -sL "https://api.github.com/repos/${REPO}/releases/latest" \
-    | grep "browser_download_url.*${ASSET_NAME}" \
-    | cut -d '"' -f 4)
-
-if [ -z "$DOWNLOAD_URL" ]; then
-    echo "Error: Could not find release for $ASSET_NAME"
-    exit 1
-fi
+# Download straight from the latest release. The GitHub API is rate limited per
+# IP address, which a venue full of people sharing one network would exhaust.
+DOWNLOAD_URL="https://github.com/${REPO}/releases/latest/download/${ASSET_NAME}"
 
 # Download and extract to temp directory
 TEMP_DIR=$(mktemp -d)
 trap "rm -rf $TEMP_DIR" EXIT
 
-curl -sL "$DOWNLOAD_URL" -o "$TEMP_DIR/$ASSET_NAME"
+echo "Downloading GarudieTime setup..."
+if ! curl -fsSL "$DOWNLOAD_URL" -o "$TEMP_DIR/$ASSET_NAME"; then
+    echo "Error: Could not download $DOWNLOAD_URL"
+    echo "Check your internet connection, then run the command again."
+    exit 1
+fi
 tar -xzf "$TEMP_DIR/$ASSET_NAME" -C "$TEMP_DIR"
 chmod +x "$TEMP_DIR/$BINARY_NAME"
 

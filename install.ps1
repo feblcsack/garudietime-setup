@@ -311,17 +311,9 @@ heartbeat_rate_limit_seconds = 30
 
 # --- Main installer flow ---
 
-# Get latest release
-$ReleasesUri = "https://api.github.com/repos/$Repo/releases/latest"
-$Release = Invoke-RestMethod -Uri $ReleasesUri -Headers @{ "User-Agent" = "PowerShell" }
-
-$Asset = $Release.assets | Where-Object { $_.name -eq $AssetName }
-if (-not $Asset) {
-    Write-Error "Could not find release asset: $AssetName"
-    exit 1
-}
-
-$DownloadUrl = $Asset.browser_download_url
+# Download straight from the latest release. The GitHub API is rate limited per
+# IP address, which a venue full of people sharing one network would exhaust.
+$DownloadUrl = "https://github.com/$Repo/releases/latest/download/$AssetName"
 
 # Download and extract to temp directory
 $TempDir = Join-Path $env:TEMP "garudietime_setup_$(Get-Random)"
