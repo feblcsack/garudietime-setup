@@ -11,12 +11,15 @@ set -euo pipefail
 REPO="feblcsack/garudietime-setup"
 BINARY_NAME="garudietime_setup"
 
-# Parse arguments: <api-key> <api-url> with optional --yes/-y flag anywhere
+# Parse arguments: <api-key> <api-url>, with optional --yes/-y and
+# --vscode-extension=<publisher.name> anywhere
 YES=""
+EXTENSION=""
 POSITIONAL=()
 for arg in "$@"; do
     case "$arg" in
         -y|--yes) YES="--yes" ;;
+        --vscode-extension=*) EXTENSION="${arg#*=}" ;;
         *)        POSITIONAL+=("$arg") ;;
     esac
 done
@@ -67,6 +70,9 @@ tar -xzf "$TEMP_DIR/$ASSET_NAME" -C "$TEMP_DIR"
 chmod +x "$TEMP_DIR/$BINARY_NAME"
 
 ARGS=(--key "$API_KEY" --api-url "$API_URL")
+if [ -n "$EXTENSION" ]; then
+    ARGS+=(--vscode-extension "$EXTENSION")
+fi
 if [ -n "$YES" ]; then
     ARGS+=("$YES")
     "$TEMP_DIR/$BINARY_NAME" "${ARGS[@]}"

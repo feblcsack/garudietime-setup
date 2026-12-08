@@ -31,10 +31,13 @@ pub trait EditorPlugin: Send + Sync {
     fn install(&self) -> Result<Option<String>>;
 }
 
-pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
+pub const DEFAULT_VSCODE_EXTENSION: &str = "hackatime.hackatime-time-tracker";
+
+pub fn all_editors(vscode_extension: &str) -> Vec<Box<dyn EditorPlugin>> {
     vec![
         // VS Code family
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "VS Code",
             config_subdir: ".vscode",
             cli_command: "code",
@@ -42,6 +45,7 @@ pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
             windows_app_folder: "Microsoft VS Code",
         }),
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "Cursor",
             config_subdir: ".cursor",
             cli_command: "cursor",
@@ -49,6 +53,7 @@ pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
             windows_app_folder: "cursor",
         }),
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "Windsurf",
             config_subdir: ".windsurf",
             cli_command: "windsurf",
@@ -56,6 +61,7 @@ pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
             windows_app_folder: "windsurf",
         }),
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "Antigravity",
             config_subdir: ".antigravity",
             cli_command: "antigravity",
@@ -63,6 +69,7 @@ pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
             windows_app_folder: "antigravity",
         }),
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "VSCodium",
             config_subdir: ".vscode-oss",
             cli_command: "codium",
@@ -70,6 +77,7 @@ pub fn all_editors() -> Vec<Box<dyn EditorPlugin>> {
             windows_app_folder: "VSCodium",
         }),
         Box::new(VsCodeFamily {
+            extension_id: vscode_extension.to_string(),
             name: "Trae",
             config_subdir: ".trae",
             cli_command: "trae",

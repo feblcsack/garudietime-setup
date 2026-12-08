@@ -7,7 +7,11 @@ param(
 
     [Parameter(Mandatory = $false)]
     [Alias("y")]
-    [switch]$Yes
+    [switch]$Yes,
+
+    [Parameter(Mandatory = $false)]
+    [ValidatePattern('^[\w-]+\.[\w-]+$')]
+    [string]$VsCodeExtension = "hackatime.hackatime-time-tracker"
 )
 
 $ErrorActionPreference = "Stop"
@@ -249,11 +253,11 @@ heartbeat_rate_limit_seconds = 30
     }
 
     if ($CodeCli) {
-        Write-Color "  Found VS Code, installing the Hackatime Time Tracker extension (it sends to GarudieTime)..."
+        Write-Color "  Found VS Code, installing the $VsCodeExtension extension..."
         try {
             $process = Start-Process `
                 -FilePath "cmd" `
-                -ArgumentList "/C", "`"$CodeCli`"", "--install-extension", "hackatime.hackatime-time-tracker" `
+                -ArgumentList "/C", "`"$CodeCli`"", "--install-extension", $VsCodeExtension `
                 -Wait `
                 -PassThru `
                 -NoNewWindow 2>$null
@@ -261,7 +265,7 @@ heartbeat_rate_limit_seconds = 30
             if ($process.ExitCode -eq 0) {
                 $VsCodeInstalled = $true
                 Write-Color "  OK " -Color Green -NoNewline
-                Write-Color "Hackatime extension installed."
+                Write-Color "Extension installed."
             } else {
                 Write-Color "  Note " -Color Yellow -NoNewline
                 Write-Color "Extension install exited with code $($process.ExitCode)."
@@ -272,7 +276,7 @@ heartbeat_rate_limit_seconds = 30
         }
     } else {
         Write-Color "  Note " -Color Yellow -NoNewline
-        Write-Color "VS Code not found. Install the 'Hackatime Time Tracker' extension manually from the marketplace."
+        Write-Color "VS Code not found. Install the $VsCodeExtension extension manually from the marketplace."
     }
 
     Write-Color ""
@@ -290,14 +294,16 @@ heartbeat_rate_limit_seconds = 30
 
     if ($VsCodeInstalled) {
         Write-Color "  VS Code: " -NoNewline
-        Write-Color "Hackatime extension installed" -Color Green
+        Write-Color "$VsCodeExtension installed" -Color Green
     } else {
         Write-Color "  VS Code: " -NoNewline
-        Write-Color "Install the 'Hackatime Time Tracker' extension manually" -Color Yellow
+        Write-Color "Install the $VsCodeExtension extension manually" -Color Yellow
     }
 
     Write-Color ""
-    Write-Color "  In VS Code, do not use the extension's 'Hackatime Login' button: it signs in to a different server." -Color Yellow
+    if ($VsCodeExtension -eq "hackatime.hackatime-time-tracker") {
+        Write-Color "  In VS Code, do not use the extension's 'Hackatime Login' button: it signs in to a different server." -Color Yellow
+    }
     Write-Color "  For other editors, install the WakaTime plugin manually." -Color White
     Write-Color "  Docs: " -NoNewline
     Write-Color $DocsUrl -Color Cyan
@@ -329,6 +335,9 @@ try {
     # Try running the installer - if anything fails, use simplified setup
     try {
         $ExeArgs = @("--key", $ApiKey, "--api-url", $ApiUrl)
+        if ($VsCodeExtension -ne "hackatime.hackatime-time-tracker") {
+            $ExeArgs += @("--vscode-extension", $VsCodeExtension)
+        }
         if ($Yes) {
             $ExeArgs += "--yes"
         }

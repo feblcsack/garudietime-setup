@@ -41,6 +41,21 @@ struct Cli {
     /// Skip all prompts and use defaults (quick setup, install for all detected editors)
     #[arg(short, long)]
     yes: bool,
+
+    /// VS Code extension to install, as publisher.name. Defaults to the Hackatime Time Tracker.
+    #[arg(long, value_parser = parse_extension_id)]
+    vscode_extension: Option<String>,
+}
+
+/// The ID is handed to `cmd /C` on Windows, so only allow the characters an ID can have.
+fn parse_extension_id(value: &str) -> Result<String, String> {
+    let part = |p: &str| {
+        !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    match value.split_once('.') {
+        Some((publisher, name)) if part(publisher) && part(name) => Ok(value.to_string()),
+        _ => Err("expected publisher.name".to_string()),
+    }
 }
 
 #[derive(Serialize)]
@@ -330,7 +345,11 @@ fn main() -> Result<()> {
         );
     }
 
-    let all_editors = editor_plugins::all_editors();
+    let extension = cli
+        .vscode_extension
+        .as_deref()
+        .unwrap_or(editor_plugins::DEFAULT_VSCODE_EXTENSION);
+    let all_editors = editor_plugins::all_editors(extension);
     let installed_editors: Vec<_> = all_editors
         .into_par_iter()
         .filter(|e| e.is_installed())
@@ -363,10 +382,12 @@ fn main() -> Result<()> {
         }
     }
 
-    println!(
-        "{} In VS Code or Cursor, do not use the extension's \"Hackatime Login\" button: it signs in to a different server. You are already connected.",
-        "▲".yellow()
-    );
+    if extension == editor_plugins::DEFAULT_VSCODE_EXTENSION {
+        println!(
+            "{} In VS Code or Cursor, do not use the extension's \"Hackatime Login\" button: it signs in to a different server. You are already connected.",
+            "▲".yellow()
+        );
+    }
     println!(
         "Instructions for other editors: {}",
         format!("{site}/docs").underline().cyan()
@@ -467,6 +488,13 @@ mod tests {
     fn site_url_strips_the_api_path() {
         assert_eq!(site_url("https://time.example.com/api/hackatime/v1"), "https://time.example.com");
         assert_eq!(site_url("http://localhost:3002/api/hackatime/v1/"), "http://localhost:3002");
+    }
+
+    #[test]
+    fn extension_id_must_be_publisher_dot_name() {
+        assert!(parse_extension_id("garudahacks.garudietime").is_ok());
+        assert!(parse_extension_id("garudietime").is_err());
+        assert!(parse_extension_id("a.b & calc").is_err());
     }
 
     #[test]

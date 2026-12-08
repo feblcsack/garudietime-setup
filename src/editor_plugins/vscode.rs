@@ -4,11 +4,10 @@ use std::process::Command;
 use color_eyre::{Result, eyre::eyre};
 use which::which;
 
-use super::EditorPlugin;
-
-const EXTENSION_ID: &str = "hackatime.hackatime-time-tracker";
+use super::{DEFAULT_VSCODE_EXTENSION, EditorPlugin};
 
 pub struct VsCodeFamily {
+    pub extension_id: String,
     pub name: &'static str,
     pub config_subdir: &'static str,
     pub cli_command: &'static str,
@@ -84,6 +83,33 @@ impl VsCodeFamily {
         paths
     }
 
+    fn install_extension(&self, cli_path: &Path, id: &str) -> Result<bool> {
+        let mut cmd;
+
+        // On Windows `code` is often a .cmd batch file, which fails with os
+        // error 193 unless it goes through `cmd /C`.
+        #[cfg(target_os = "windows")]
+        {
+            cmd = Command::new("cmd");
+            cmd.arg("/C");
+            cmd.arg(cli_path);
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            cmd = Command::new(cli_path);
+        }
+
+        let status = cmd
+            .args(["--install-extension", id])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map_err(|e| eyre!("Failed to execute {:?}: {}", cli_path, e))?;
+
+        Ok(status.success())
+    }
+
     fn find_cli(&self) -> Option<PathBuf> {
         // 1. Try to find it in the System PATH using the 'which' crate.
         // This handles .cmd, .exe, and .bat automatically on Windows.
@@ -120,41 +146,20 @@ impl EditorPlugin for VsCodeFamily {
             )
         })?;
 
-        // Prepare the command
-        let mut cmd;
+        if self.install_extension(&cli_path, &self.extension_id)? {
+            return Ok(None);
+        }
 
-        #[cfg(target_os = "windows")]
+        // Cursor and other forks use a different marketplace, which may not have it yet.
+        if self.extension_id != DEFAULT_VSCODE_EXTENSION
+            && self.install_extension(&cli_path, DEFAULT_VSCODE_EXTENSION)?
         {
-            // FIX for os error 193:
-            // On Windows, the 'code' command is often a .cmd batch file.
-            // Executing batch files directly via Command::new sometimes fails
-            // with error 193 if the OS environment isn't perfect.
-            // We wrap it in `cmd /C` to guarantee execution.
-            cmd = Command::new("cmd");
-            cmd.arg("/C");
-            cmd.arg(&cli_path);
+            return Ok(Some(format!(
+                "{} is not available for {}, so the Hackatime Time Tracker was installed instead. Do not use its \"Hackatime Login\" button.",
+                self.extension_id, self.name
+            )));
         }
 
-        #[cfg(not(target_os = "windows"))]
-        {
-            cmd = Command::new(&cli_path);
-        }
-
-        let status = cmd
-            .args(["--install-extension", EXTENSION_ID])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map_err(|e| eyre!("Failed to execute {:?}: {}", cli_path, e))?;
-
-        if status.success() {
-            Ok(None)
-        } else {
-            Err(eyre!(
-                "Failed to install Hackatime extension for {}. Exit code: {:?}",
-                self.name,
-                status.code()
-            ))
-        }
+        Err(eyre!("Failed to install the extension for {}", self.name))
     }
 }
